@@ -1,27 +1,24 @@
 # MathAccess
 
-**MathAccess** is an offline-first accessibility tool that helps visually impaired students navigate mathematical expressions and step-by-step derivations using keyboard tree-walking and screen-reader speech descriptions.
+Offline prototype for exploring a single equation with the keyboard. Open `index.html` locally. Enter an equation and choose **Load equation** to focus the reading area. Press Down for the first part, Up for the parent, and Right or Left for adjacent parts. Alternatively use the named buttons with Tab and Enter. The path announces context such as numerator, denominator, base and exponent. There is no network service or speech recording.
 
-## Features
+## Try it
 
-- **Structured Equation AST (`math_access.py`)**: Parses LaTeX / algebraic expressions (`\frac{...}{...}`, `\sqrt{...}`, `^{...}`, `=`, `+`, `-`, `*`, parentheses) into a navigable semantic tree.
-- **Screen-Reader Speech Descriptions**: Generates clear, unambiguous spoken English for any subtree (e.g. `"fraction with numerator x plus 1, and denominator 2"`).
-- **Keyboard Tree Navigation (`Navigator`)**:
-  - `Down` — descend into first sub-expression
-  - `Up` — ascend to parent expression
-  - `Right` / `Left` — move to next / previous sibling term
-  - `Step Next` / `Step Prev` — walk through multi-step derivations
-- **Offline ARIA-Live Web UI (`index.html`)**: Zero external dependencies; works offline in any browser with VoiceOver, NVDA, or JAWS.
+- Load `\frac{x+1}{2}`. Press Down for the numerator, Right for the denominator, and Up to return to the fraction.
+- Load `\sqrt{a^{2}+b^{2}}`. Press Down to inspect the radicand.
+- Load an unfinished fraction and check that an error replaces the previous reading. Fix the input and try again.
 
-## Quick Start
+The browser handles variables, decimal numbers, grouped expressions, products, addition, subtraction, equality, powers, square roots and fractions. Use braces for fraction arguments and compound exponents. This is a small subset of LaTeX. It does not verify arithmetic, support every command, or navigate between derivation steps. The browser and CLI use separate parsers.
 
-```bash
-python3 -m unittest -v test_math_access.py
-python3 math_access.py --expr "\frac{-b + \sqrt{b^{2} - 4ac}}{2a}"
+## Checks
+
+```sh
+python3 -m unittest discover -v
+python3 math_access.py --expr '\frac{-b + \sqrt{b^{2} - 4ac}}{2a}'
 ```
 
-Or open `index.html` directly in your browser.
+The CLI prints speech text. Actual speech depends on your assistive technology. To run the optional UI checks, install Python Playwright and its Chromium browser or supply a local Chromium path via CHROMIUM_PATH. Then run `python3 check_browser.py` from this folder. Chromium operates offline during the test.
 
-## License
+Keyboard automation checks reading order in the DOM and focus behavior only. User sessions with screen readers are still needed. See [the usability checklist](USABILITY.md).
 
 MIT
