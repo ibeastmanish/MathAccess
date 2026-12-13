@@ -1,120 +1,182 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MathAccess — Accessible Equation & Derivation Navigator</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; background: #0d1117; color: #f0f6fc; line-height: 1.5; }
-    label, button { font-size: 1rem; }
-    input[type="text"] { width: 100%; padding: 0.6rem; font-size: 1rem; background: #161b22; color: #f0f6fc; border: 1px solid #30363d; border-radius: 6px; margin: 0.4rem 0 1rem; }
-    .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    button { padding: 0.5rem 0.9rem; background: #21262d; color: #f0f6fc; border: 1px solid #30363d; border-radius: 6px; cursor: pointer; }
-    button:focus { outline: 3px solid #58a6ff; }
-    .panel { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
-    .live { font-size: 1.2rem; font-weight: 600; color: #79c0ff; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathAccess | Equation navigator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:49rem;padding:clamp(1rem,4vw,3rem);font:1.05rem/1.55 system-ui,sans-serif;background:#f4f6fa;color:#142647}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+h1{font-size:1.7rem;letter-spacing:-.04em;margin:0}
+header span{font-size:.85rem;color:#1b6357}
+label{display:block;font-weight:650;margin-bottom:.45rem}
+input,button{font:inherit;min-height:46px;padding:.55rem .8rem;border-radius:8px;background:white;color:#142647;border:1px solid #6d7992}
+input{font-family:monospace;width:100%;min-width:0}
+button{cursor:pointer;font-weight:550}
+button:hover{background:#d7e7ff}
+.primary{background:#224eac;color:white;border-color:#224eac}
+.primary:hover{background:#173775}
+:focus-visible,#navRegion:focus{outline:4px solid #b34008;outline-offset:4px}
+form div,.buttons{display:flex;flex-wrap:wrap;gap:.65rem}
+form input{flex:1 1 17rem}
+#navRegion{border-radius:14px;padding:1.4rem;background:#12284a;color:white;overflow-wrap:anywhere;margin:1.4rem 0}
+#path{color:#aff1de;font-weight:600;font-size:.95rem}
+#announcement{font-size:1.3rem;margin:.55rem 0 0}
+#err{color:#862604;font-weight:600}
+details{margin-top:1.4rem}
+summary{cursor:pointer}
+@media(forced-colors:active){#navRegion{border:1px solid CanvasText}}
+</style>
 </head>
 <body>
-  <main>
-    <h1>MathAccess</h1>
-    <p>Offline keyboard-first equation &amp; derivation navigator. Use <strong>Arrow Keys</strong> (Up/Down/Left/Right) inside the Navigator box.</p>
-
-    <label for="expr">Expression (LaTeX / Algebra):</label>
-    <input id="expr" type="text" value="\frac{-b + \sqrt{b^{2} - 4ac}}{2a}" />
-
-    <div class="controls">
-      <button id="loadBtn" type="button">Load Expression</button>
-      <button id="upBtn" type="button">Up (Parent)</button>
-      <button id="downBtn" type="button">Down (Child)</button>
-      <button id="leftBtn" type="button">Left (Prev)</button>
-      <button id="rightBtn" type="button">Right (Next)</button>
-    </div>
-
-    <section class="panel" id="navRegion" tabindex="0" aria-label="Equation tree navigator. Press arrow keys to navigate.">
-      <div><strong>Current Focus:</strong></div>
-      <div id="announcement" class="live" role="status" aria-live="assertive"></div>
-    </section>
-  </main>
-
-  <script>
-    function speakTerm(s) {
-      return s
-        .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "fraction with numerator $1 and denominator $2")
-        .replace(/\\sqrt\{([^}]+)\}/g, "square root of $1")
-        .replace(/\^\{2\}/g, " squared")
-        .replace(/\^\{3\}/g, " cubed")
-        .replace(/\^\{([^}]+)\}/g, " to the power of $1")
-        .replace(/\+/g, " plus ")
-        .replace(/=/g, " equals ")
-        .replace(/\s+/g, " ")
-        .trim();
+<main>
+<header><h1>MathAccess</h1><span>Works offline</span></header>
+<p id="help">Load an equation. In the reading area, press Down to explore a part, Up to return, and Left or Right to move between parts. You can also use the buttons.</p>
+<form>
+<label for="expr">Equation in LaTeX or algebra</label>
+<div><input id="expr" type="text" maxlength="512" required spellcheck="false" value="\frac{-b + \sqrt{b^{2} - 4ac}}{2a}" aria-describedby="err">
+<button class="primary" id="loadBtn">Load equation</button></div>
+<p id="err" role="alert"></p>
+</form>
+<section id="navRegion" tabindex="0" aria-label="Equation navigator" aria-describedby="help">
+<div role="status" aria-live="polite" aria-atomic="true">
+<div id="path"></div><p id="announcement"></p>
+</div>
+</section>
+<div class="buttons" role="group" aria-label="Move through equation">
+<button id="downBtn" data-move="Down">Explore part ↓</button>
+<button id="upBtn" data-move="Up">Parent ↑</button>
+<button id="leftBtn" data-move="Left">Previous ←</button>
+<button id="rightBtn" data-move="Right">Next →</button>
+</div>
+<details><summary>Supported notation and keyboard tips</summary>
+<p>Try <code>\frac{x+1}{2}</code>, <code>\sqrt{x^2+1}</code> or <code>2(x+3)=8</code>. Enter one equation at a time. Use braces around multi-part powers.</p>
+<p>If your screen reader handles the arrow keys, use Tab to reach each button, then Space or Enter to activate it. Reload the equation to return to the top.</p>
+</details>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+function parse(source) {
+  if (source.length > 512) throw Error("Use at most 512 characters.");
+  const tokens = source.match(/\\[A-Za-z]+|\d+(?:\.\d+)?|[^\s]/gu) || [];
+  if (tokens.length > 160) throw Error("Please split this into shorter expressions.");
+  let i = 0;
+  const node = (speech, parts=[]) => ({speech,parts});
+  function eat(token) {
+    if (tokens[i] !== token) return false;
+    i++;
+    return true;
+  }
+  function required(s) {
+    if (!eat(s)) throw Error("Expected "+s+" at token "+(i+1)+".");
+  }
+  function primary() {
+    if (eat("{")) { const inner = equation(); required("}"); return inner; }
+    if (eat("(")) {
+      const inner = equation(); required(")");
+      return node("open parenthesis "+inner.speech+" close parenthesis", [["Inside parentheses",inner]]);
     }
-
-    function splitTopTerms(expr) {
-      const parts = expr.split(/([+=])/g).map(s => s.trim()).filter(Boolean);
-      return parts.length > 1 ? parts : [expr];
+    if (eat("\\frac")) {
+      const a=primary(), b=primary();
+      return node("fraction with numerator "+a.speech+", and denominator "+b.speech+", end fraction",
+        [["Numerator",a],["Denominator",b]]);
     }
-
-    let root = { label: "", children: [] };
-    let path = [];
-
-    function buildTree(expr) {
-      const terms = splitTopTerms(expr);
-      return {
-        label: expr,
-        children: terms.length > 1 ? terms.map(t => ({ label: t, children: [] })) : []
-      };
+    if (eat("\\sqrt")) {
+      const a=primary();
+      return node("square root of "+a.speech+", end root",[["Radicand",a]]);
     }
-
-    function currentNode() {
-      let n = root;
-      for (const i of path) n = n.children[i];
-      return n;
+    const t=tokens[i];
+    if (t && /^([A-Za-z]|\d+(\.\d+)?)$/.test(t)) { i++; return node(t); }
+    throw Error("Expected a number, variable or group at token "+(i+1)+".");
+  }
+  function factor() {
+    if (eat("-")) { const a=factor(); return node("negative "+a.speech,[["Negated expression",a]]); }
+    const a=primary();
+    if (!eat("^")) return a;
+    const b=primary();
+    const exp=b.speech==="2"?" squared":b.speech==="3"?" cubed":" to the power of "+b.speech+", end power";
+    return node(a.speech+exp,[["Base",a],["Exponent",b]]);
+  }
+  function product() {
+    const items=[factor()];
+    while (i<tokens.length && !["+","-","=","}",")","\\pm"].includes(tokens[i])) {
+      if (["*","\\times","\\cdot"].includes(tokens[i])) i++;
+      items.push(factor());
     }
-
-    function announce() {
-      const n = currentNode();
-      document.getElementById("announcement").textContent =
-        `Level ${path.length}: ${speakTerm(n.label)}`;
+    return items.length===1 ? items[0] : node(items.map(x=>x.speech).join(" times "),items.map((x,n)=>["Factor "+(n+1),x]));
+  }
+  function sum() {
+    let a=product();
+    while (["+","-","\\pm"].includes(tokens[i])) {
+      const op={"+":"plus","-":"minus","\\pm":"plus or minus"}[tokens[i++]];
+      const b=product();
+      a=node(a.speech+" "+op+" "+b.speech,[["Left of "+op,a],["Right of "+op,b]]);
     }
-
-    function load() {
-      root = buildTree(document.getElementById("expr").value);
-      path = [];
-      announce();
-    }
-
-    function moveDown() {
-      const n = currentNode();
-      if (n.children.length > 0) { path.push(0); announce(); }
-    }
-    function moveUp() {
-      if (path.length > 0) { path.pop(); announce(); }
-    }
-    function moveLeft() {
-      if (path.length > 0 && path[path.length - 1] > 0) { path[path.length - 1]--; announce(); }
-    }
-    function moveRight() {
-      if (path.length > 0) {
-        let p = root;
-        for (let i = 0; i < path.length - 1; i++) p = p.children[path[i]];
-        if (path[path.length - 1] + 1 < p.children.length) { path[path.length - 1]++; announce(); }
-      }
-    }
-
-    document.getElementById("loadBtn").addEventListener("click", load);
-    document.getElementById("upBtn").addEventListener("click", moveUp);
-    document.getElementById("downBtn").addEventListener("click", moveDown);
-    document.getElementById("leftBtn").addEventListener("click", moveLeft);
-    document.getElementById("rightBtn").addEventListener("click", moveRight);
-    document.getElementById("navRegion").addEventListener("keydown", (e) => {
-      if (e.key === "ArrowUp") { e.preventDefault(); moveUp(); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); moveDown(); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); moveLeft(); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
-    });
-    load();
-  </script>
+    return a;
+  }
+  function equation() {
+    const a=sum();
+    if (!eat("=")) return a;
+    const b=sum();
+    return node(a.speech+" equals "+b.speech,[["Left side",a],["Right side",b]]);
+  }
+  const result=equation();
+  if (i!==tokens.length) throw Error("Unexpected token "+(i+1)+".");
+  return result;
+}
+let root, path=[];
+function current(indices=path) { return indices.reduce((n,k)=>n.parts[k][1],root); }
+function announce(message="") {
+  let n=root;
+  const parts=["Whole expression"];
+  for(const k of path) {
+    parts.push(n.parts[k][0]+" ("+(k+1)+" of "+n.parts.length+")");
+    n=n.parts[k][1];
+  }
+  el("path").textContent=parts.join(" / ");
+  el("announcement").textContent=message+n.speech;
+}
+function load(focus=true) {
+  try {
+    root=parse(el("expr").value);
+    path=[];
+    el("expr").removeAttribute("aria-invalid");
+    el("err").textContent="";
+    if (focus) el("navRegion").focus();
+    announce();
+  } catch(error) {
+    root=null;
+    el("path").textContent="";
+    el("announcement").textContent="No equation loaded.";
+    el("expr").setAttribute("aria-invalid","true");
+    el("err").textContent=error.message;
+    el("expr").focus();
+  }
+}
+function move(direction) {
+  if (!root) {el("expr").focus();return;}
+  if (direction==="Down") {
+    if (!current().parts.length) return announce("No smaller parts. ");
+    path.push(0);
+  } else if (!path.length) return announce("Already at the top. ");
+  else if(direction==="Up") path.pop();
+  else {
+    const next=path[path.length-1]+(direction==="Right"?1:-1);
+    if(next<0 || next>=current(path.slice(0,-1)).parts.length) return announce("No more parts in this direction. ");
+    path[path.length-1]=next;
+  }
+  announce();
+}
+document.querySelector("form").addEventListener("submit",e=>{e.preventDefault();load();});
+document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.move)));
+el("navRegion").addEventListener("keydown",e=>{
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&/^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
+    e.preventDefault();move(e.key.slice(5));
+  }
+});
+load(false);
+</script>
 </body>
 </html>
