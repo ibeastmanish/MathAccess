@@ -40,9 +40,12 @@ class MathNode:
             }.get(self.label, self.label)
             return f"{self.children[0].to_speech()} {op_word} {self.children[1].to_speech()}"
         if self.kind == "group":
+            if self.label == "parentheses":
+                return "open parenthesis " + self.children[0].to_speech() + " close parenthesis"
             if len(self.children) == 1:
                 return self.children[0].to_speech()
-            return " ".join(c.to_speech() for c in self.children)
+            separator = " times " if self.label == "product" else " "
+            return separator.join(c.to_speech() for c in self.children)
         return self.label
 
 
@@ -77,9 +80,13 @@ class _Parser:
 
     def parse_expr(self) -> MathNode:
         node = self.parse_term()
-        while self.peek() in {"+", "-"}:
+        while self.peek() in {"+", "-"} or self.src.startswith(r"\pm", self.pos):
             op = self.peek()
-            self.pos += 1
+            if op == "\\":
+                op = "plus or minus"
+                self.pos += 3
+            else:
+                self.pos += 1
             rhs = self.parse_term()
             node = MathNode("binop", op, [node, rhs])
         return node
@@ -88,7 +95,12 @@ class _Parser:
         items = [self.parse_power()]
         while True:
             ch = self.peek()
-            if ch == "*":
+            if self.src.startswith(r"\pm", self.pos):
+                break
+            if self.src.startswith((r"\times", r"\cdot"), self.pos):
+                self.pos += 6 if self.src.startswith(r"\times", self.pos) else 5
+                items.append(self.parse_power())
+            elif ch == "*":
                 self.pos += 1
                 items.append(self.parse_power())
             elif ch and ch not in {"+", "-", "=", "}", ")"}:
@@ -100,6 +112,9 @@ class _Parser:
         return MathNode("group", "product", items)
 
     def parse_power(self) -> MathNode:
+        if self.peek() == "-":
+            self.pos += 1
+            return MathNode("group", "negative", [MathNode("atom", "negative"), self.parse_power()])
         base = self.parse_primary()
         if self.peek() == "^":
             self.pos += 1
@@ -109,23 +124,24 @@ class _Parser:
 
     def parse_primary(self) -> MathNode:
         ch = self.peek()
+        if not ch or ch in {"}", ")", "+", "*", "^", "=", "-"}:
+            raise ValueError(f"Expected a term at character {self.pos + 1}")
         if ch == "{":
             self.pos += 1
             inner = self.parse_equation()
-            if self.peek() == "}":
-                self.pos += 1
+            if self.peek() != "}":
+                raise ValueError("Missing closing brace")
+            self.pos += 1
             return inner
         if ch == "(":
             self.pos += 1
             inner = self.parse_equation()
-            if self.peek() == ")":
-                self.pos += 1
+            if self.peek() != ")":
+                raise ValueError("Missing closing parenthesis")
+            self.pos += 1
             return MathNode("group", "parentheses", [inner])
         if ch == "\\":
             return self._parse_command()
-        if ch == "-":
-            self.pos += 1
-            return MathNode("group", "negative", [MathNode("atom", "negative"), self.parse_primary()])
         if ch.isdigit():
             start = self.pos
             while self.pos < len(self.src) and (self.src[self.pos].isdigit() or self.src[self.pos] == "."):
@@ -149,11 +165,15 @@ class _Parser:
         if cmd == "\\sqrt":
             arg = self.parse_primary()
             return MathNode("sqrt", "sqrt", [arg])
-        return MathNode("atom", cmd)
+        raise ValueError(f"Unsupported command {cmd}")
 
 
 def parse_math(expr: str) -> MathNode:
-    return _Parser(expr).parse_equation()
+    parser = _Parser(expr)
+    root = parser.parse_equation()
+    if parser.peek():
+        raise ValueError(f"Unexpected input at character {parser.pos + 1}")
+    return root
 
 
 class MathNavigator:
@@ -210,7 +230,10 @@ def main() -> None:
     parser.add_argument("--expr", required=True, help="LaTeX or algebraic expression")
     args = parser.parse_args()
 
-    ast = parse_math(args.expr)
+    try:
+        ast = parse_math(args.expr)
+    except ValueError as error:
+        parser.error(str(error))
     nav = MathNavigator(ast)
     print(nav.announce())
 
